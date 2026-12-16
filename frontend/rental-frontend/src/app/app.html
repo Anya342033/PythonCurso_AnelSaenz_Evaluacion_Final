@@ -1,0 +1,205 @@
+<div class="container">
+  <!-- PANTALLA DE LOGIN -->
+  <div *ngIf="!token" class="login-card">
+    <h2>Sistema de Renta de Vehículos</h2>
+    <p class="subtitle">Acceso exclusivo para Empleados</p>
+    <div *ngIf="error" class="alert error">{{ error }}</div>
+
+    <form (ngSubmit)="login()">
+      <label>Número de Empleado</label>
+      <input type="text" [(ngModel)]="loginData.employeeNumber" name="employeeNumber" required />
+
+      <label>Contraseña</label>
+      <input type="password" [(ngModel)]="loginData.password" name="password" required />
+
+      <button type="submit" class="btn-primary">Iniciar Sesión</button>
+    </form>
+  </div>
+
+  <!-- PANEL PRINCIPAL -->
+  <div *ngIf="token">
+    <header class="topbar">
+      <div>
+        <h1>Renta de Vehículos</h1>
+        <span>Empleado: <strong>{{ employeeName }}</strong> (Rol: EMPLOYEE)</span>
+      </div>
+      <button (click)="logout()" class="btn-danger">Cerrar Sesión</button>
+    </header>
+
+    <div *ngIf="message" class="alert success">{{ message }}</div>
+    <div *ngIf="error" class="alert error">{{ error }}</div>
+
+    <nav class="tabs">
+      <button [class.active]="activeTab === 'rentals'" (click)="activeTab = 'rentals'">Rentas y Devoluciones</button>
+      <button [class.active]="activeTab === 'vehicles'" (click)="activeTab = 'vehicles'">Vehículos</button>
+      <button [class.active]="activeTab === 'clients'" (click)="activeTab = 'clients'">Clientes</button>
+      <button [class.active]="activeTab === 'reports'" (click)="activeTab = 'reports'; loadReports()">Reportes</button>
+    </nav>
+
+    <!-- TAB 1: RENTAS Y DEVOLUCIONES -->
+    <section *ngIf="activeTab === 'rentals'" class="card">
+      <h3>Registrar Nueva Renta</h3>
+      <form (ngSubmit)="createRental()" class="grid-form">
+        <div>
+          <label>Cliente</label>
+          <select [(ngModel)]="newRental.clientId" name="clientId" required>
+            <option [ngValue]="null">-- Selecciona cliente --</option>
+            <option *ngFor="let c of clients" [value]="c.id">{{ c.fullName }} ({{ c.phone }})</option>
+          </select>
+        </div>
+        <div>
+          <label>Vehículo Disponible</label>
+          <select [(ngModel)]="newRental.vehicleId" name="vehicleId" required>
+            <option [ngValue]="null">-- Selecciona vehículo --</option>
+            <option *ngFor="let v of reportAvailable" [value]="v.id">
+              {{ v.brand }} {{ v.model }} - {{ v.plate }} (${{ v.category.dailyRate }}/día)
+            </option>
+          </select>
+        </div>
+        <div>
+          <label>Fecha Inicio</label>
+          <input type="date" [(ngModel)]="newRental.startDate" name="startDate" required />
+        </div>
+        <div>
+          <label>Fecha Fin</label>
+          <input type="date" [(ngModel)]="newRental.endDate" name="endDate" required />
+        </div>
+        <button type="submit" class="btn-primary">Confirmar Renta</button>
+      </form>
+
+      <h3>Historial de Rentas</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Cliente</th><th>Vehículo</th><th>Fechas</th><th>Total</th><th>Estado</th><th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of rentals">
+            <td>{{ r.id }}</td>
+            <td>{{ r.client.fullName }}</td>
+            <td>{{ r.vehicle.brand }} {{ r.vehicle.model }} ({{ r.vehicle.plate }})</td>
+            <td>{{ r.startDate }} al {{ r.endDate }}</td>
+            <td>${{ r.totalAmount }}</td>
+            <td><span class="badge" [ngClass]="r.status">{{ r.status }}</span></td>
+            <td>
+              <div *ngIf="r.status === 'ACTIVE'" class="actions">
+                <button (click)="returnVehicle(r.id, false)" class="btn-success">Devolver OK</button>
+                <button (click)="returnVehicle(r.id, true)" class="btn-warning">Devolver c/ Falla</button>
+              </div>
+              <span *ngIf="r.status === 'COMPLETED'">Devuelto ({{ r.actualReturnDate }})</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- TAB 2: VEHÍCULOS -->
+    <section *ngIf="activeTab === 'vehicles'" class="card">
+      <h3>Agregar Vehículo</h3>
+      <form (ngSubmit)="createVehicle()" class="grid-form">
+        <input type="text" placeholder="Marca" [(ngModel)]="newVehicle.brand" name="brand" required />
+        <input type="text" placeholder="Modelo" [(ngModel)]="newVehicle.model" name="model" required />
+        <input type="number" placeholder="Año" [(ngModel)]="newVehicle.year" name="year" required />
+        <input type="text" placeholder="Placa" [(ngModel)]="newVehicle.plate" name="plate" required />
+        <input type="text" placeholder="Color" [(ngModel)]="newVehicle.color" name="color" required />
+        <select [(ngModel)]="newVehicle.categoryId" name="categoryId" required>
+          <option *ngFor="let cat of categories" [value]="cat.id">{{ cat.name }} (${{ cat.dailyRate }}/día)</option>
+        </select>
+        <button type="submit" class="btn-primary">Guardar Vehículo</button>
+      </form>
+
+      <h3>Inventario de Vehículos</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Placa</th><th>Vehículo</th><th>Año</th><th>Color</th><th>Categoría</th><th>Tarifa</th><th>Estado</th><th>Cambiar Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let v of vehicles">
+            <td><strong>{{ v.plate }}</strong></td>
+            <td>{{ v.brand }} {{ v.model }}</td>
+            <td>{{ v.year }}</td>
+            <td>{{ v.color }}</td>
+            <td>{{ v.category.name }}</td>
+            <td>${{ v.category.dailyRate }}</td>
+            <td><span class="badge" [ngClass]="v.status">{{ v.status }}</span></td>
+            <td>
+              <button *ngIf="v.status === 'MAINTENANCE'" (click)="changeVehicleStatus(v.id, 'AVAILABLE')" class="btn-success">Habilitar</button>
+              <button *ngIf="v.status === 'AVAILABLE'" (click)="changeVehicleStatus(v.id, 'MAINTENANCE')" class="btn-warning">Mantenimiento</button>
+              <span *ngIf="v.status === 'RENTED'">En renta</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- TAB 3: CLIENTES -->
+    <section *ngIf="activeTab === 'clients'" class="card">
+      <h3>Registrar Cliente</h3>
+      <form (ngSubmit)="createClient()" class="grid-form">
+        <input type="text" placeholder="Nombre completo" [(ngModel)]="newClient.fullName" name="fullName" required />
+        <input type="text" placeholder="Dirección" [(ngModel)]="newClient.address" name="address" required />
+        <input type="date" [(ngModel)]="newClient.birthDate" name="birthDate" required />
+        <input type="text" placeholder="Teléfono" [(ngModel)]="newClient.phone" name="phone" required />
+        <button type="submit" class="btn-primary">Registrar Cliente</button>
+      </form>
+
+      <h3>Lista de Clientes</h3>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Nombre</th><th>Dirección</th><th>Nacimiento</th><th>Teléfono</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of clients">
+            <td>{{ c.id }}</td>
+            <td>{{ c.fullName }}</td>
+            <td>{{ c.address }}</td>
+            <td>{{ c.birthDate }}</td>
+            <td>{{ c.phone }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- TAB 4: REPORTES -->
+    <section *ngIf="activeTab === 'reports'" class="card">
+      <h3>1. Vehículos Disponibles ({{ reportAvailable.length }})</h3>
+      <table>
+        <thead><tr><th>Placa</th><th>Vehículo</th><th>Categoría</th><th>Tarifa Diaria</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let v of reportAvailable">
+            <td>{{ v.plate }}</td><td>{{ v.brand }} {{ v.model }}</td><td>{{ v.category.name }}</td><td>${{ v.category.dailyRate }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>2. Rentas Activas ({{ reportActive.length }})</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Cliente</th><th>Vehículo</th><th>Entrega</th><th>Total</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let r of reportActive">
+            <td>{{ r.id }}</td><td>{{ r.client.fullName }}</td><td>{{ r.vehicle.plate }}</td><td>{{ r.endDate }}</td><td>${{ r.totalAmount }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>3. Historial de Rentas por Cliente</h3>
+      <div class="filter-bar">
+        <select [(ngModel)]="selectedHistoryClientId" (change)="loadReports()">
+          <option [ngValue]="null">-- Selecciona un cliente --</option>
+          <option *ngFor="let c of clients" [value]="c.id">{{ c.fullName }}</option>
+        </select>
+      </div>
+      <table *ngIf="selectedHistoryClientId">
+        <thead><tr><th>ID</th><th>Vehículo</th><th>Inicio</th><th>Fin</th><th>Total</th><th>Estado</th><th>Notas</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let h of reportHistory">
+            <td>{{ h.id }}</td><td>{{ h.vehicle.brand }} {{ h.vehicle.model }}</td><td>{{ h.startDate }}</td><td>{{ h.endDate }}</td><td>${{ h.totalAmount }}</td><td>{{ h.status }}</td><td>{{ h.returnNotes || '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</div>
