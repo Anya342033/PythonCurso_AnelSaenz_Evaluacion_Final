@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -22,7 +22,7 @@ export class App implements OnInit {
   error: string = '';
 
   // Formulario de Login
-  loginData = { employeeNumber: 'EMP001', password: 'password' };
+  loginData = { employeeNumber: 'EMP32901', password: 'password' };
 
   // Listas de datos
   clients: any[] = [];
@@ -39,7 +39,7 @@ export class App implements OnInit {
   newVehicle = { brand: '', model: '', year: 2024, plate: '', color: '', categoryId: 1 };
   newRental = { clientId: null as number | null, vehicleId: null as number | null, startDate: '', endDate: '' };
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private cdr: ChangeDetectorRef) {}
 
   ngOnInit() {
     const savedToken = localStorage.getItem('token');
@@ -58,7 +58,12 @@ export class App implements OnInit {
   private notify(msg: string, isError = false) {
     this.message = isError ? '' : msg;
     this.error = isError ? msg : '';
-    setTimeout(() => { this.message = ''; this.error = ''; }, 4000);
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      this.message = '';
+      this.error = '';
+      this.cdr.detectChanges();
+    }, 4000);
   }
 
   login() {
@@ -71,6 +76,7 @@ export class App implements OnInit {
         localStorage.setItem('employeeId', String(res.employeeId));
         localStorage.setItem('employeeName', res.fullName);
         this.loadAllData();
+        this.cdr.detectChanges();
       },
       error: () => this.notify('Número de empleado o contraseña incorrectos', true)
     });
@@ -79,22 +85,44 @@ export class App implements OnInit {
   logout() {
     localStorage.clear();
     this.token = null;
+    this.cdr.detectChanges();
   }
 
   loadAllData() {
-    this.http.get<any[]>(`${this.apiUrl}/clients`, this.getHeaders()).subscribe(d => this.clients = d);
-    this.http.get<any[]>(`${this.apiUrl}/categories`, this.getHeaders()).subscribe(d => this.categories = d);
-    this.http.get<any[]>(`${this.apiUrl}/vehicles`, this.getHeaders()).subscribe(d => this.vehicles = d);
-    this.http.get<any[]>(`${this.apiUrl}/rentals`, this.getHeaders()).subscribe(d => this.rentals = d);
+    this.http.get<any[]>(`${this.apiUrl}/clients`, this.getHeaders()).subscribe(d => {
+      this.clients = d;
+      this.cdr.detectChanges();
+    });
+    this.http.get<any[]>(`${this.apiUrl}/categories`, this.getHeaders()).subscribe(d => {
+      this.categories = d;
+      this.cdr.detectChanges();
+    });
+    this.http.get<any[]>(`${this.apiUrl}/vehicles`, this.getHeaders()).subscribe(d => {
+      this.vehicles = d;
+      this.cdr.detectChanges();
+    });
+    this.http.get<any[]>(`${this.apiUrl}/rentals`, this.getHeaders()).subscribe(d => {
+      this.rentals = d;
+      this.cdr.detectChanges();
+    });
     this.loadReports();
   }
 
   loadReports() {
-    this.http.get<any[]>(`${this.apiUrl}/reports/available-vehicles`, this.getHeaders()).subscribe(d => this.reportAvailable = d);
-    this.http.get<any[]>(`${this.apiUrl}/reports/active-rentals`, this.getHeaders()).subscribe(d => this.reportActive = d);
+    this.http.get<any[]>(`${this.apiUrl}/reports/available-vehicles`, this.getHeaders()).subscribe(d => {
+      this.reportAvailable = d;
+      this.cdr.detectChanges();
+    });
+    this.http.get<any[]>(`${this.apiUrl}/reports/active-rentals`, this.getHeaders()).subscribe(d => {
+      this.reportActive = d;
+      this.cdr.detectChanges();
+    });
     if (this.selectedHistoryClientId) {
       this.http.get<any[]>(`${this.apiUrl}/reports/client-history/${this.selectedHistoryClientId}`, this.getHeaders())
-        .subscribe(d => this.reportHistory = d);
+        .subscribe(d => {
+          this.reportHistory = d;
+          this.cdr.detectChanges();
+        });
     }
   }
 
